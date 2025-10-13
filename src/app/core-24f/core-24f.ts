@@ -12,13 +12,13 @@ import { QrwcAngularService } from '../services/qrwc-angular-service';
 export class Core24fComponent {
   @HostBinding('attr.data-rack-units') rackUnits = '1';
 
-  // TODO - Inject the QRWC service into the core-24f component.
-  readonly qrwc = inject(QrwcAngularService);
+  // TODO - 27 ~ Inject the QRWC service into the core-24f component.
+  
 
-  // TODO - Create a signal to track the power state of the Core.
-  // TODO - Bind the signal to the power LED in the UI.
-  readonly power = this.qrwc.initialised;
+  // TODO - 28 ~ Create a signal to track the power state of the Core.
 
+
+  // TODO - 30 ~ Try to hook up the identify button & LED to the Core's identify control.
 
   constructor() {
 

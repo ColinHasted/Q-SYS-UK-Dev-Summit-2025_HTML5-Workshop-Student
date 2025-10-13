@@ -22,8 +22,8 @@
       </div>
       <div class="q-sys-core-24f__chassis__lcd-screen__controls">
         <div class="q-sys-core-24f__chassis__lcd-screen__controls__power">
-          <!-- TODO -  Bind the [class.active] state to the power !-->
-          <div class="led led--power" [class.active]="power()"></div>
+          <!-- TODO - 29 ~  Bind the [class.active] state to the power  [class.active]="power() !-->
+          <div class="led led--power" [class.active]="false"></div>
           <span
             class="q-sys-core-24f__chassis__lcd-screen__controls__power--text"
             >POWER</span
@@ -40,6 +40,7 @@
 
           <div class="soft-button">
             <div class="soft-button__header">
+              <!-- TODO - 31 ~  Bind the [class.active] state to the identify  [class.active]="identify()" !-->
             <div class="led led--id" [class.active]="false"></div>
               <span class="soft-button__header--label">ID</span>
               <div class="soft-button__header--connector"></div>
