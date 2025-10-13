@@ -29,7 +29,7 @@ export class App implements OnInit {
   // Default IP address for the Q-SYS Core
   // Change this to match your Core's actual IP address if different
   // Can also be overridden using the 'host' query parameter in the URL
-  readonly coreIpAddress = '192.168.1.220';
+  readonly coreIpAddress = '10.130.70.86';
 
   // TODO - 00 ~ Run 'npm install' from the terminal to install the dependancies.
   // TODO - 01 ~ Run 'npm install @q-sys/qrwc' to install the QRWC library.
