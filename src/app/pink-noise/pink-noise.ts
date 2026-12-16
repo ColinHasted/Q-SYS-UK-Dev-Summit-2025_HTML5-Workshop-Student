@@ -11,7 +11,7 @@ import {
 import { RackScrewComponent } from '../equipment-rack/rack-screw/rack-screw';
 import { MixerFaderComponent } from './mixer-fader/mixer-fader';
 import { QrwcAngularService } from '../services/qrwc-angular-service';
-import { Control } from '@q-sys/qrwc';
+import type { QrwcControl } from '../services/qrwc-types';
 
 @Component({
   selector: 'app-pink-noise',
@@ -35,8 +35,8 @@ export class PinkNoiseComponent {
   // TODO - 05 ~ Create a signal to store the current level value -- (readonly state = signal( initial value );)
 
   // References to the Q-SYS controls (set when component is found)
-  private muteControl?: Control;
-  private levelControl?: Control;
+  private muteControl?: QrwcControl;
+  private levelControl?: QrwcControl;
 
   constructor() {
     // Angular effect: Watch for when the Pink Noise component becomes available.

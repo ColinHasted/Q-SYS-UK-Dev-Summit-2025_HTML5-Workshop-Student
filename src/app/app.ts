@@ -4,6 +4,9 @@ import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@ang
 // Import our custom QRWC service for Q-SYS communication
 import { QrwcAngularService } from './services/qrwc-angular-service';
 
+// Import the local settings (Core address and access key)
+import { environment } from '../environments/environment';
+
 // Import UI components for the equipment rack visualization
 import { EquipmentRack } from './equipment-rack/equipment-rack';
 import { VentPlateComponent } from './equipment-rack/vent-plate/vent-plate';
@@ -27,12 +30,8 @@ import { PinkNoiseComponent } from './pink-noise/pink-noise';
   styleUrl: './app.scss', // SCSS styles file
 })
 export class App implements OnInit {
-  // Default IP address for the Q-SYS Core
-  // Change this to match your Core's actual IP address if different
-  // Can also be overridden using the 'host' query parameter in the URL
-  readonly coreIpAddress = '10.130.70.86';
-
   // TODO - 00 ~ Run 'npm install' from the terminal to install the dependancies.
+  //             Then copy 'src/environments/environment.example.ts' to 'environment.ts' and set your Core's IP address.
   // TODO - 01 ~ Run 'npm install @q-sys/qrwc' to install the QRWC library.
   // TODO - 02 ~ Run 'ng serve' to launch the application and open it in your default browser.
   // TODO - 03 ~ Inject the QRWC service into the App component.
@@ -52,7 +51,10 @@ export class App implements OnInit {
     // Parse URL query parameters to get configuration options
     const entries = this.getQueryParameters();
     const pollVal = entries['poll']; // Optional polling interval override
-    const coreIP = String(entries['host'] ?? this.coreIpAddress); // Core IP (use query param or default)
+    // The Core address and access key are set in src/environments/environment.ts
+    // Use the `host` query parameter in the URL to override the address
+    const { host: defaultHost, apiKey } = environment.qsys;
+    const host = String(entries['host'] ?? defaultHost);
 
     // Determine the polling interval for Q-SYS communication
     // Default to 200ms if not specified or invalid
@@ -63,7 +65,12 @@ export class App implements OnInit {
 
     // Attempt to connect to the Q-SYS Core
     // If connection fails, log the error but don't crash the app
-    await this.qrwcService.connect(coreIP, pollingInterval).catch((err) => {
+    await this.qrwcService.connect({
+      host,
+      // Never send the key to another host, or a crafted ?host= link could steal it
+      apiKey: host === defaultHost ? apiKey : undefined,
+      pollingInterval,
+    }).catch((err) => {
       console.error('QRWC connection error:', err);
     });
   }  /**

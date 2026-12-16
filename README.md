@@ -2,6 +2,23 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.1.4.
 
+## Core address and access key
+
+Copy the template, then set your Core's address and access key in `environment.ts`:
+
+```bash
+cp src/environments/environment.example.ts src/environments/environment.ts
+```
+
+The app does not build without this file. It is git-ignored, so your settings stay on your machine.
+
+- `qsys.host`: Core IP or hostname. Uses `ws://` unless you include `wss://`, which needs a certificate the browser trusts.
+- `qsys.apiKey`: QRC access key. Leave empty if the Core has no access control.
+
+> **The access key is not secret from users of the app.** It is compiled into the JavaScript bundle, so anyone who can load the built app can read it. Over `ws://` it also crosses the network unencrypted. Host the app on a trusted network only, and don't publish `dist/`.
+
+You can override the address with `?host=192.168.1.50` in the URL. The access key is only sent to the host set in `environment.ts`, so this works for other Cores only if they have no access control.
+
 ## Development server
 
 To start a local development server, run:

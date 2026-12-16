@@ -1,8 +1,23 @@
 // Import Angular's Injectable decorator and signal / computed for reactive state management.
 import { Injectable, signal, computed } from '@angular/core';
 
-// Import QRWC library types for Q-SYS communication.
-import { Qrwc, Component } from '@q-sys/qrwc';
+// Import the QRWC library for Q-SYS communication.
+import { Qrwc } from '@q-sys/qrwc';
+import type { QrwcComponent } from './qrwc-types';
+
+// The settings needed to connect to a Q-SYS Core.
+export interface QrwcConnectionOptions {
+  host: string; // Core IP address or hostname (uses ws:// unless you include wss://)
+  apiKey?: string; // QRC access key - only needed if the Core has access control enabled
+  pollingInterval?: number; // How often to check for changes, in milliseconds
+}
+
+// How long to wait before trying to connect again.
+const RECONNECT_DELAY = 5_000;
+
+// How long to wait for each reply from the Core. QRWC sends one request per control at
+// startup, so large designs need longer than the library's default of 5 seconds.
+const REQUEST_TIMEOUT = 30_000;
 
 // Make this a global service available throughout the app as a singleton.
 @Injectable({
@@ -12,92 +27,100 @@ export class QrwcAngularService {
   // Store the QRWC connection instance (private so only this service can access it).
   private qrwc?: Qrwc;
 
+  // Timer for the next connection attempt after a failure.
+  private retryTimer?: ReturnType<typeof setTimeout>;
+
   // Signal to track if we're connected to Q-SYS (components can subscribe to this)
   public readonly initialised = signal(false);
 
-  // Plain object containing all Q-SYS components discovered from the Core
-  // (not a signal because we don't want to react to individual control value changes)
-  public readonly components = signal<Record<string, Component<string>>>({});
-
-  constructor() {}
+  // Signal containing all Q-SYS components discovered from the Core
+  // (individual control value changes do not trigger this signal)
+  public readonly components = signal<Readonly<Record<string, QrwcComponent | undefined>>>({});
 
   /**
-   * Connect to Q-SYS Core at the given IP address and set up event listeners.
+   * Connect to a Q-SYS Core and set up event listeners.
    */
-  public async connect(
-    ipAddress: string,
-    pollingInterval = 350
-  ): Promise<Qrwc> {
+  public async connect(options: QrwcConnectionOptions): Promise<Qrwc> {
     // If already connected, return the existing instance (don't reconnect)
     if (this.qrwc) return this.qrwc;
 
-    console.log('🔄 QRWC - Setting up connection...');
+    const { host, apiKey, pollingInterval = 350 } = options;
 
-    // Create a WebSocket connection to the Q-SYS Core's public API
-    const socket = new WebSocket(`ws://${ipAddress}/qrc-public-api/v0`);
+    console.log('🌐 QRWC - Connecting to Q-SYS Core at:', host);
 
-    // Log that we're starting the connection process
-    console.log('🌐 QRWC - Connecting to Q-SYS Core at:', ipAddress);
+    // Give QRWC the Core's address and it opens the WebSocket for us.
+    // It also reconnects by itself if the connection drops.
+    const qrwc = await Qrwc.createQrwc({
+      // QRWC uses wss:// by default, but browsers reject the Core's self-signed certificate
+      host: /^wss?:\/\//i.test(host) ? host : `ws://${host}`,
+      apiKey: apiKey || undefined,
+      pollingInterval,
+      timeout: REQUEST_TIMEOUT,
+      // Keep trying until the Core is available
+      reconnect: { maxAttempts: Infinity, delay: RECONNECT_DELAY },
+      // Print any problems that QRWC reports
+      logger: {
+        error: (...args: unknown[]) => console.error('❌ QRWC -', ...args),
+        warn: (...args: unknown[]) => console.warn('⚠️ QRWC -', ...args),
+      },
+      // Optional filter to only include components we care about.
+      /*componentFilter: (componentState) => {
+        return ['Status','Pink_Noise_Generator'].includes(componentState.Name);
+      }*/
+    });
 
-    // Initialize the QRWC library with the socket and polling rate
-    let qrwc: Qrwc;
-    try {
-      qrwc = await Qrwc.createQrwc({
-        socket,
-        pollingInterval: pollingInterval,
-        // Optional filter to only include components we care about.
-        /*componentFilter: (componentState) => {
-          return ['Status','Pink_Noise_Generator'].includes(componentState.Name);
-        }*/
-      });
-    } catch (err) {
-      console.error('❌ QRWC - Connection failed:', err);
-
-      // Start reconnect timer after 5 seconds
-      setTimeout(() => {
-        console.log('🔄 Attempting reconnection after createQRWC failure...');
-        this.reconnect(ipAddress, pollingInterval);
-      }, 5000);
-
-      // Don't throw the error since we're going to retry automatically
-      return Promise.reject(err);
+    // createQrwc returns undefined if it fails (for example, if the access key is wrong)
+    if (!qrwc) {
+      this.retryTimer = setTimeout(() => this.reconnect(options), RECONNECT_DELAY);
+      throw new Error('QRWC failed to connect. Check the Core address and access key.');
     }
 
-    // Log successful connection and show what components were discovered
+    // Log successful connection
     console.log('✅ QRWC - Instance connected successfully');
 
     // Store the discovered components (just a reference to the QRWC components object)
     this.components.set(qrwc.components);
 
-    // console.log(`🔍 QRWC - Available components:`, Object.keys(qrwc.components));
-    // console.log(`🔧 QRWC - Pink Noise Controls:`, Object.keys(qrwc.components['Pink_Noise_Generator'].controls));
-    // console.log(`📊 QRWC - Pink Noise Control:`, Object.keys(qrwc.components['Pink_Noise_Generator'].controls['level']));
-    // console.log(`📊 QRWC - Pink Noise Level:`, qrwc.components['Pink_Noise_Generator'].controls['level'].state);
+    // console.log('🔍 QRWC - Available components:', Object.keys(qrwc.components));
+    // const pinkNoise = qrwc.components['Pink_Noise_Generator'];
+    // console.log('🔧 QRWC - Pink Noise Controls:', Object.keys(pinkNoise?.controls ?? {}));
+    // console.log('📊 QRWC - Pink Noise Level:', pinkNoise?.controls['level']?.state);
 
     // Listen for any control value updates from Q-SYS and log them
     qrwc.on('update', (component, control, state) => {
       // console.log('📊 QRWC - Control Update:', `${component.name}.${control.name}`, state);
     });
 
-    // Listen for any errors from the QRWC connection
-    qrwc.on('error', (error: Error) => {
-      console.error('❌ QRWC - error:', error);
+    // Remember which design is running, so we can tell if a different one is loaded
+    const designCode = qrwc.engineStatus.DesignCode;
+
+    // If the connection drops, update the UI. QRWC is already trying to reconnect.
+    qrwc.on('disconnected', (reason) => {
+      console.log('🔌 QRWC disconnected, reconnecting:', reason);
+      this.initialised.set(false);
     });
 
-    // If connection drops, try to reconnect after 5 seconds
-    qrwc.on('disconnected', (reason: string) => {
-      console.log('🔌 QRWC disconnected: ', reason);
+    // QRWC has reconnected
+    qrwc.on('reconnected', () => {
+      const status = qrwc.engineStatus;
 
-      // Update UI signals and clear components
-      this.initialised.set(false);
-      this.components.set({});
-      this.qrwc = undefined;
+      // The connection can drop again while QRWC is still reconnecting
+      if (status.State === 'Disconnected') return;
 
-      // Try to reconnect after 5 seconds
-      setTimeout(() => {
-        console.log('🔄 Attempting reconnection...');
-        this.reconnect(ipAddress, pollingInterval);
-      }, 5000);
+      if (status.DesignCode === designCode) {
+        console.log('✅ Reconnection successful!');
+        this.initialised.set(true);
+      } else {
+        // QRWC only reads the component list once, so start again for a new design
+        this.reconnect(options);
+      }
+    });
+
+    // A different design can also be loaded without the connection dropping
+    qrwc.on('engineStatus', (status) => {
+      if (this.initialised() && status.DesignCode && status.DesignCode !== designCode) {
+        this.reconnect(options);
+      }
     });
 
     // Store the QRWC instance for future use
@@ -111,15 +134,14 @@ export class QrwcAngularService {
   }
 
   /**
-   * Try to reconnect using the saved connection settings
+   * Start again with a new connection, using the same settings
    */
-  private async reconnect(
-    ipAddress: string,
-    pollingInterval: number
-  ): Promise<void> {
+  private async reconnect(options: QrwcConnectionOptions): Promise<void> {
+    console.log('🔄 Starting a new connection...');
+    this.disconnect();
+
     try {
-      await this.connect(ipAddress, pollingInterval);
-      console.log('✅ Reconnection successful!');
+      await this.connect(options);
     } catch (err) {
       console.error('❌ Reconnection failed:', err);
     }
@@ -145,6 +167,9 @@ export class QrwcAngularService {
    * Disconnect from Q-SYS Core and clean up all state.
    */
   public disconnect(): void {
+    // Cancel any pending connection attempt
+    clearTimeout(this.retryTimer);
+
     // Close the QRWC connection (if it exists)
     this.qrwc?.close();
 
