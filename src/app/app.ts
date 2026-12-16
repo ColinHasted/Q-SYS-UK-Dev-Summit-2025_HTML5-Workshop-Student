@@ -1,5 +1,5 @@
 // Import Angular core functionality and lifecycle hooks
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 
 // Import our custom QRWC service for Q-SYS communication
 import { QrwcAngularService } from './services/qrwc-angular-service';
@@ -23,6 +23,7 @@ import { PinkNoiseComponent } from './pink-noise/pink-noise';
     PinkNoiseComponent,
   ],
   templateUrl: './app.html', // HTML template file
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.scss', // SCSS styles file
 })
 export class App implements OnInit {

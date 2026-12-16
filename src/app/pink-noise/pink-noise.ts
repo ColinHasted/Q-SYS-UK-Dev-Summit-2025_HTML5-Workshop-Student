@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   untracked,
+  ChangeDetectionStrategy
 } from '@angular/core';
 
 import { RackScrewComponent } from '../equipment-rack/rack-screw/rack-screw';
@@ -17,6 +18,7 @@ import { Control } from '@q-sys/qrwc';
   standalone: true,
   imports: [RackScrewComponent, MixerFaderComponent],
   templateUrl: './pink-noise.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pink-noise.scss'],
 })
 export class PinkNoiseComponent {
