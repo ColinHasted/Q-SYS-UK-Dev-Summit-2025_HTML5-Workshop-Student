@@ -6,7 +6,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RackScrewComponent } from '../equipment-rack/rack-screw/rack-screw';
 import { MixerFaderComponent } from './mixer-fader/mixer-fader';
 import { QrwcAngularService } from '../services/qrwc-angular-service';
@@ -15,7 +15,7 @@ import { Control } from '@q-sys/qrwc';
 @Component({
   selector: 'app-pink-noise',
   standalone: true,
-  imports: [CommonModule, RackScrewComponent, MixerFaderComponent],
+  imports: [RackScrewComponent, MixerFaderComponent],
   templateUrl: './pink-noise.html',
   styleUrls: ['./pink-noise.scss'],
 })
